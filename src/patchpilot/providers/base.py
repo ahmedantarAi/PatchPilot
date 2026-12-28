@@ -262,7 +262,7 @@ async def post_json_with_retry(
                 if attempt < max_attempts:
                     retry_after = _parse_retry_after(response.headers.get("Retry-After"))
                     delay = (
-                        retry_after
+                        min(retry_after, retry_max_delay_s)
                         if retry_after is not None
                         else _compute_backoff(attempt, retry_base_delay_s, retry_max_delay_s)
                     )

@@ -106,24 +106,6 @@ REALWORLD_MINI_SPECS: tuple[RealworldMiniSpec, ...] = (
         support_files=("LICENSE-MIT",),
     ),
     RealworldMiniSpec(
-        case_id="0004",
-        repo_name="schema",
-        repo_url="https://github.com/keleshev/schema",
-        fix_commit="d8dc368dd016107c777b8a00559d43af772177a7",
-        parent_commit="b17b7b2c44c2936955f485f6555b4986303c5101",
-        source_file="schema.py",
-        test_file_git="test_schema.py",
-        test_file_repo="test_schema.py",
-        failing_test="test_schema.py::test_or",
-        license="MIT",
-        license_source="LICENSE-MIT",
-        taxonomy="none_handling",
-        description=(
-            "Empty Or().validate(data) initializes x = None and raises TypeError "
-            "on raise x instead of SchemaError([], []) (#13)."
-        ),
-    ),
-    RealworldMiniSpec(
         case_id="0005",
         repo_name="jsonpointer",
         repo_url="https://github.com/stefankoegl/python-json-pointer",

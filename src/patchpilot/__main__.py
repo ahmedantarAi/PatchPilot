@@ -110,10 +110,13 @@ async def _run_command(case_arg: str, provider_name: str) -> int:
         embedder: Embedder = (
             HashEmbedder(dim=64)
             if provider_name == "mock"
-            else OllamaEmbedder(base_url=settings.ollama_base_url, model=settings.ollama_model)
+            else OllamaEmbedder(
+                base_url=settings.ollama_base_url,
+                model=settings.ollama_embed_model,
+            )
         )
 
-        qdrant = QdrantStore(base_url="http://127.0.0.1:6333", timeout_s=1.0)
+        qdrant = QdrantStore(base_url=settings.qdrant_base_url, timeout_s=1.0)
 
         initial_state = PipelineState(
             case_id=case_arg,

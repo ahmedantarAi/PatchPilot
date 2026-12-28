@@ -17,6 +17,7 @@ typecheck:
 	uv run --frozen mypy src
 
 test:
+	@if [ ! -d evals/datasets/seeded_train ] || [ ! -d evals/datasets/seeded_eval ]; then PYTHONPATH=src uv run --frozen python -m patchpilot.evals build; fi
 	uv run --frozen pytest -q
 
 check: lint typecheck test

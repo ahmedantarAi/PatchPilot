@@ -44,18 +44,29 @@ class OpenRouterProvider:
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: SleepFn = asyncio.sleep,
     ) -> None:
-        cfg = Settings()
         self._api_key = api_key
         self.default_model = default_model
         self.base_url = base_url.rstrip("/")
-        self.timeout_s = timeout_s if timeout_s is not None else cfg.request_timeout_s
-        self.max_attempts = max_attempts if max_attempts is not None else cfg.max_attempts
-        self.retry_base_delay_s = (
-            retry_base_delay_s if retry_base_delay_s is not None else cfg.retry_base_delay_s
-        )
-        self.retry_max_delay_s = (
-            retry_max_delay_s if retry_max_delay_s is not None else cfg.retry_max_delay_s
-        )
+        if (
+            timeout_s is None
+            or max_attempts is None
+            or retry_base_delay_s is None
+            or retry_max_delay_s is None
+        ):
+            cfg = Settings()
+            self.timeout_s = timeout_s if timeout_s is not None else cfg.request_timeout_s
+            self.max_attempts = max_attempts if max_attempts is not None else cfg.max_attempts
+            self.retry_base_delay_s = (
+                retry_base_delay_s if retry_base_delay_s is not None else cfg.retry_base_delay_s
+            )
+            self.retry_max_delay_s = (
+                retry_max_delay_s if retry_max_delay_s is not None else cfg.retry_max_delay_s
+            )
+        else:
+            self.timeout_s = timeout_s
+            self.max_attempts = max_attempts
+            self.retry_base_delay_s = retry_base_delay_s
+            self.retry_max_delay_s = retry_max_delay_s
         self._transport = transport
         self._sleep = sleep
 

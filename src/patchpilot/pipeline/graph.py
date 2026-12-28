@@ -19,7 +19,7 @@ from patchpilot.pipeline.nodes import (
     should_retry,
 )
 from patchpilot.providers.base import LLMProvider
-from patchpilot.retrieval import Embedder, QdrantStore, case_collection_name
+from patchpilot.retrieval import Embedder, QdrantStore
 from patchpilot.sandbox.runner import SandboxRunner
 from patchpilot.tracing import PatchPilotTracer
 
@@ -94,12 +94,12 @@ async def run_pipeline(
         },
     )
 
-    col_name = case_collection_name(initial_state.files)
+    indexed_col: str | None = None
     final_state: PipelineState | None = None
     try:
         if qdrant is not None and embedder is not None:
             try:
-                await qdrant.index_case_files(initial_state.files, embedder)
+                indexed_col = await qdrant.index_case_files(initial_state.files, embedder)
             except Exception as exc:
                 logger.info("Qdrant per-case indexing failed or degraded: %s", exc)
 
@@ -136,9 +136,9 @@ async def run_pipeline(
         )
         return final_state
     finally:
-        if qdrant is not None and embedder is not None:
+        if qdrant is not None and indexed_col is not None:
             try:
-                await qdrant.delete_collection(col_name)
+                await qdrant.delete_collection(indexed_col)
             except Exception as exc:
                 logger.info("Qdrant per-case collection cleanup degraded: %s", exc)
         try:

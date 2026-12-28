@@ -1,6 +1,6 @@
 [project]
 name = "patchpilot"
-version = "0.0.0"
+version = "0.1.0"
 description = "Autonomous code review and patch verification agent"
 readme = "README.md"
 requires-python = "==3.11.*"

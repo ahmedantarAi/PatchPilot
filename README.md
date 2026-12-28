@@ -1,5 +1,6 @@
 # PatchPilot: Autonomous Code Review & Patch Verification Agent
 
+[![CI](https://github.com/ahmedantarAi/PatchPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmedantarAi/PatchPilot/actions/workflows/ci.yml)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![uv](https://img.shields.io/badge/uv-pinned%20lockfile-DE5FE9?logo=uv&logoColor=white)](uv.lock)
 [![LangGraph](https://img.shields.io/badge/Orchestration-LangGraph-1C3C3C)](src/patchpilot/pipeline/graph.py)
@@ -14,7 +15,7 @@ An autonomous, self-healing code review and patch verification agent engineered 
 
 ## Key Highlights
 
-- **Cyclic LangGraph Repair Pipeline (`analyze → propose ⇄ verify → report`):** Combines Python `ast.parse`, isolated `ruff check --isolated --no-config`, per-case Qdrant vector retrieval, and a bounded retry loop ($k = 3$) that feeds pytest tracebacks back into patch generation while blocking test-file modifications (anti-reward-hacking guard).
+- **Cyclic LangGraph Repair Pipeline (`analyze → propose ⇄ verify → report`):** Combines Python `ast.parse`, isolated `ruff check --output-format json --isolated`, per-case Qdrant vector retrieval, and a bounded retry loop ($k = 3$) that feeds pytest tracebacks back into patch generation while blocking test-file modifications (anti-reward-hacking guard).
 - **Dynamic AST Model Router (`ModelRouter`):** Zero-overhead static feature extraction routes routine bugs to local GPU inference (`qwen2.5-coder:7b` via native Windows Ollama at `$0.00` marginal cost) and escalates complex ASTs, known local blind spots (`none_handling`, `sql_injection`), and retry attempts to frontier cloud models (`GeminiProvider` or `OpenRouterProvider` with `google/gemma-4-31b-it:free`). On a 10-case `seeded_train` smoke benchmark (`DECISIONS.md` D-39), routing achieved **10/10 (100.0%)** `pass@1` with **69.81%** cost savings and **49.4%** simulated latency reduction vs. all-frontier. These numbers were simulated using commercial Gemini Flash list prices as a reference baseline (real billing for Gemini free tier and OpenRouter Gemma free tier is `$0.00`); the default frontier provider is OpenRouter (`google/gemma-4-31b-it:free`), but the router benchmark was built against Gemini (commit `c3a95a9`) and has not been measured on Gemma.
 - **Fail-Closed Privacy Gate (`SPEC §9`, D-14, D-20):** Every `LLMRequest` defaults to `data_class="private"`. Non-public requests are strictly forced to local host Ollama; any direct non-public call to `GeminiProvider` or `OpenRouterProvider` raises `PrivacyViolationError` (`ProviderError`) before any network request is made.
 - **Hardened Docker Verification Sandbox (`SPEC §6`, D-29, D-31):** Ephemeral `docker run --rm` containers enforce `--network none`, `--read-only`, `--user 10001:10001`, `--cap-drop ALL`, `--security-opt no-new-privileges`, `--pids-limit 256`, `--memory 768m`, tmpfs-only `/work` and `/tmp`, a fail-fast cross-process single-run lock (`SandboxBusyError`), and **8/8 hostile fixture containment** (`python -m patchpilot.sandbox selftest`).
@@ -60,7 +61,7 @@ flowchart LR
 
 ### Process Boundaries & Pipeline Nodes (`src/patchpilot/pipeline/`)
 
-1. **`analyze` (`nodes.py`):** Runs `ast.parse` and `ruff check --output-format json --isolated --no-config` in an isolated temporary directory (never loading target-repo configs on the host), indexes the repository into an isolated per-case Qdrant collection (`patchpilot_case_<sha256[:16]>`), and queries `LLMProvider` for fault localization. Ground-truth files (`patch.diff`, `meta.json`) are never read on real provider paths (`D-35`).
+1. **`analyze` (`nodes.py`):** Runs `ast.parse` and `ruff check --output-format json --isolated` in an isolated temporary directory (never loading target-repo configs on the host), indexes the repository into an isolated per-case Qdrant collection (`patchpilot_case_<sha256[:16]>`), and queries `LLMProvider` for fault localization. Ground-truth files (`patch.diff`, `meta.json`) are never read on real provider paths (`D-35`).
 2. **`propose` (`nodes.py`, `normalization.py`):** Prompts the model for `<<<<<<< SEARCH:<file>` / `=======` / `>>>>>>> REPLACE` blocks (or unified diffs) and normalizes them against the in-memory repository snapshot via `difflib.unified_diff`. Enforces the **anti-reward-hacking guard**: any patch touching `test_*.py`, `*_test.py`, `tests/**`, `conftest.py`, or any non-`.py` file is rejected immediately.
 3. **`verify` (`nodes.py`, `sandbox/runner.py`):** Re-validates the reward-hacking guard (defense in depth) and streams the repository snapshot + unified diff over `stdin` into a fresh hardened `patchpilot-sandbox:0.0.0` container. If verification fails while `attempt < 3`, the pipeline follows the conditional retry edge `verify → propose` with the pytest failure summary and increments the attempt counter (`pass@1` on attempt 1; `pass@3` within $\le 3$ attempts).
 4. **`report` (`nodes.py`):** Emits structured findings and outputs `reported_patch` **only** when `verified == True` (`patch_applies and target_test_passes and regressions == 0`).
@@ -441,10 +442,10 @@ PatchPilot/
 
 ## Development & Verification
 
-Before finishing any change, run the full static analysis, type-checking, unit test, and Docker Compose validation suite (`AGENTS.md` Rule 10):
+Before finishing any change, run the full static analysis, type-checking, unit test, and Docker Compose validation suite (`AGENTS.md` Rule 10). On a fresh clone, `.\tasks.ps1 test` / `make test` automatically builds the gitignored deterministic datasets under `evals/datasets/` (`python -m patchpilot.evals build`) if they are missing:
 
 ```powershell
-.\tasks.ps1 check     # ruff check . + ruff format --check . + mypy src + pytest -q (325 passed, 22 deselected)
+.\tasks.ps1 check     # ruff check . + ruff format --check . + mypy src + auto-build evals/datasets + pytest -q
 .\tasks.ps1 config    # validates docker-compose.yml with and without --profile observability
 ```
 

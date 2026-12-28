@@ -287,7 +287,10 @@ def _select_embedder(provider_name: str, settings: Settings) -> Embedder:
     """Select `HashEmbedder` only for mock mode and `OllamaEmbedder` for live providers."""
     if provider_name == "mock":
         return HashEmbedder(dim=64)
-    return OllamaEmbedder(base_url=settings.ollama_base_url, model=settings.ollama_model)
+    return OllamaEmbedder(
+        base_url=settings.ollama_base_url,
+        model=settings.ollama_embed_model,
+    )
 
 
 def _extract_call_telemetry(
@@ -618,7 +621,7 @@ async def run_eval_pool(
         )
 
     embedder = _select_embedder(provider_name, settings)
-    qdrant = QdrantStore(base_url="http://127.0.0.1:6333", timeout_s=1.0)
+    qdrant = QdrantStore(base_url=settings.qdrant_base_url, timeout_s=1.0)
 
     effective_verify_fn = verify_fn
     shared_runner: SandboxRunner | None = sandbox_runner

@@ -13,10 +13,23 @@ Set-Location $PSScriptRoot
 
 function Write-PthFile {
     if (Test-Path '.venv\Lib\site-packages') {
-        Set-Content -Path '.venv\Lib\site-packages\patchpilot.pth' -Value (Resolve-Path 'src').Path -Encoding ascii
+        $pthPath = Join-Path (Resolve-Path '.venv\Lib\site-packages').Path 'patchpilot.pth'
+        $srcPath = (Resolve-Path 'src').Path + "`n"
+        [System.IO.File]::WriteAllText($pthPath, $srcPath, (New-Object System.Text.UTF8Encoding $false))
     }
 }
-Write-PthFile
+
+function Ensure-SeededDatasets {
+    if (-not (Test-Path 'evals\datasets\seeded_train') -or -not (Test-Path 'evals\datasets\seeded_eval')) {
+        $prevPythonPath = $env:PYTHONPATH
+        $env:PYTHONPATH = 'src'
+        try {
+            Invoke-Step uv @('run', '--frozen', 'python', '-m', 'patchpilot.evals', 'build')
+        } finally {
+            $env:PYTHONPATH = $prevPythonPath
+        }
+    }
+}
 
 function Invoke-Step {
     param([string]$Exe, [string[]]$Arguments)
@@ -31,14 +44,14 @@ function Assert-EnvReady {
 
 switch ($Task) {
     'help'      { 'Tasks: api setup lint typecheck test check up down obs-up obs-down config sandbox-build clean' }
-    'api'       { Invoke-Step uv @('run', '--frozen', 'uvicorn', 'patchpilot.api:app', '--host', '127.0.0.1', '--port', '8000') }
+    'api'       { Write-PthFile; Invoke-Step uv @('run', '--frozen', 'uvicorn', 'patchpilot.api:app', '--host', '127.0.0.1', '--port', '8000') }
     'setup'     { Invoke-Step uv @('sync', '--frozen'); Write-PthFile }
     'lint'      {
         Invoke-Step uv @('run', '--frozen', 'ruff', 'check', '.')
         Invoke-Step uv @('run', '--frozen', 'ruff', 'format', '--check', '.')
     }
     'typecheck' { Invoke-Step uv @('run', '--frozen', 'mypy', 'src') }
-    'test'      { Invoke-Step uv @('run', '--frozen', 'pytest', '-q') }
+    'test'      { Write-PthFile; Ensure-SeededDatasets; Invoke-Step uv @('run', '--frozen', 'pytest', '-q') }
     'check'     { & $PSCommandPath lint; & $PSCommandPath typecheck; & $PSCommandPath test }
     'up'        { Invoke-Step docker @('compose', 'up', '-d', '--wait', 'qdrant') }
     'down'      { Invoke-Step docker @('compose', 'down') }

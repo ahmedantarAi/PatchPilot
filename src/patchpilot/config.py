@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     llm_provider: ProviderName = "mock"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5-coder:7b"
+    ollama_embed_model: str = "nomic-embed-text"
+    qdrant_base_url: str = "http://127.0.0.1:6333"
     gemini_api_key: str = ""
     gemini_model: str = ""  # required when provider=gemini; set PP_GEMINI_MODEL in .env
     openrouter_api_key: str = ""
@@ -111,6 +113,8 @@ class Settings(BaseSettings):
             f"Settings(llm_provider={self.llm_provider!r}, "
             f"ollama_base_url={self.ollama_base_url!r}, "
             f"ollama_model={self.ollama_model!r}, "
+            f"ollama_embed_model={self.ollama_embed_model!r}, "
+            f"qdrant_base_url={self.qdrant_base_url!r}, "
             "gemini_api_key='***REDACTED***', "
             f"gemini_model={self.gemini_model!r}, "
             "openrouter_api_key='***REDACTED***', "

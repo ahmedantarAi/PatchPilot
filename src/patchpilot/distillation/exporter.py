@@ -18,7 +18,7 @@ from patchpilot.evals.taxonomy import (
 )
 from patchpilot.pipeline.nodes import PROPOSE_PROMPT_TEMPLATE
 from patchpilot.pipeline.normalization import is_modifiable_py_file, is_test_file
-from patchpilot.sandbox.tar_and_diff import apply_unified_diff
+from patchpilot.sandbox.tar_and_diff import apply_unified_diff, validate_safe_relative_path
 
 DISTILLATION_SYSTEM_PROMPT = "\n".join(PROPOSE_PROMPT_TEMPLATE)
 
@@ -66,14 +66,14 @@ def diff_to_search_replace(files: dict[str, str], patch_diff: str) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         work_dir = Path(tmp)
         for rel_p, content in files.items():
-            dest = work_dir / rel_p
+            dest = validate_safe_relative_path(rel_p, work_dir)
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(content, encoding="utf-8")
         apply_unified_diff(patch_diff, work_dir)
 
         updated_files: dict[str, str] = {}
         for path in non_test_py:
-            patched_file = work_dir / path
+            patched_file = validate_safe_relative_path(path, work_dir)
             if patched_file.is_file():
                 updated_files[path] = patched_file.read_text(encoding="utf-8")
 

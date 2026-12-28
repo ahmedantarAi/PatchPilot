@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from patchpilot.config import LangfuseSettings, Settings
+from patchpilot.config import Settings
 from patchpilot.pipeline.graph import run_pipeline
 from patchpilot.pipeline.models import Finding, PipelineState
 from patchpilot.pipeline.nodes import VerifyCallable
@@ -20,7 +20,13 @@ from patchpilot.retrieval import HashEmbedder, OllamaEmbedder, QdrantStore
 from patchpilot.review.formatter import format_review_comments
 from patchpilot.review.github import GitHubClient, GitHubError, PostedReviewComment
 from patchpilot.sandbox.runner import SandboxResult, SandboxRunner
-from patchpilot.sandbox.tar_and_diff import JUnitReport, PatchApplyError, apply_unified_diff
+from patchpilot.sandbox.tar_and_diff import (
+    JUnitReport,
+    PatchApplyError,
+    TarSafetyError,
+    apply_unified_diff,
+    validate_safe_relative_path,
+)
 from patchpilot.tracing import PatchPilotTracer
 
 
@@ -121,13 +127,13 @@ def _resolve_verify_mechanism(
                 return SandboxResult(exit_code=1, patch_applied=False, error="empty patch")
             with tempfile.TemporaryDirectory() as tmp:
                 wdir = Path(tmp)
-                for rel_p, content in fs.items():
-                    dest = wdir / rel_p
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    dest.write_text(content, encoding="utf-8")
                 try:
+                    for rel_p, content in fs.items():
+                        dest = validate_safe_relative_path(rel_p, wdir)
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_text(content, encoding="utf-8")
                     apply_unified_diff(patch, wdir)
-                except PatchApplyError as exc:
+                except (PatchApplyError, TarSafetyError) as exc:
                     return SandboxResult(exit_code=1, patch_applied=False, error=str(exc))
             return SandboxResult(
                 exit_code=0,
@@ -212,15 +218,15 @@ async def run_review(
     if eff_runner is None and eff_verify is None:
         eff_runner, eff_verify = _resolve_verify_mechanism(provider_name, sandbox_runner, verify_fn)
     embedder = (
-        OllamaEmbedder(base_url=settings.ollama_base_url, model=settings.ollama_model)
+        OllamaEmbedder(
+            base_url=settings.ollama_base_url,
+            model=settings.ollama_embed_model,
+        )
         if provider_name in ("ollama", "router") and provider_override is None
         else HashEmbedder(dim=64)
     )
-    qdrant = QdrantStore(base_url="http://127.0.0.1:6333", timeout_s=1.0)
-    active_tracer = tracer or PatchPilotTracer(
-        settings=LangfuseSettings(host="", public_key="", secret_key=""),
-        enabled=False,
-    )
+    qdrant = QdrantStore(base_url=settings.qdrant_base_url, timeout_s=1.0)
+    active_tracer = tracer or PatchPilotTracer()
 
     initial_state = PipelineState(
         case_id=f"review:{source_label}",
